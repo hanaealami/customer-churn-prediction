@@ -6,27 +6,35 @@ An end-to-end machine learning pipeline that predicts which telecom customers ar
 
 ## Results
 
-| Model | Accuracy | Precision | Recall | F1 | ROC AUC |
-|---|---|---|---|---|---|
-| Logistic Regression | 80.10 | 78.51 | 83.60 | 80.98 | 87.24 |
-| Decision Tree | 79.03 | 79.83 | 78.46 | 79.13 | 79.08 |
-| Random Forest | 86.09 | 85.66 | 87.13 | 86.39 | 92.67 |
-| KNN | 79.95 | 75.36 | 89.80 | 81.95 | 86.86 |
-| **XGBoost** | **86.23** | **85.90** | **87.13** | **86.51** | **93.70** |
+Evaluated on a **stratified 20% test set that never sees SMOTE**, so it has the real churn rate (~27%). SMOTE, scaling and missing-value filling run inside an `imblearn` pipeline that learns from the training data only.
 
-All values in %, on a 20% hold-out split (`model_results.csv`).
+| Model | Accuracy | Precision | Recall | F1 | ROC AUC | 5-fold CV ROC AUC |
+|---|---|---|---|---|---|---|
+| **Logistic Regression** | 74.31 | 51.04 | **78.88** | **61.97** | **84.62** | 84.72 ± 1.32 |
+| Decision Tree | 71.26 | 46.47 | 54.55 | 50.18 | 65.90 | 67.38 ± 1.12 |
+| Random Forest | 77.08 | 56.56 | 58.82 | 57.67 | 82.18 | 82.50 ± 0.91 |
+| KNN | 66.93 | 42.20 | 66.58 | 51.66 | 74.59 | 75.34 ± 0.48 |
+| XGBoost | 77.71 | 57.98 | 58.29 | 58.13 | 82.44 | 82.01 ± 0.60 |
+
+All values in % (`model_results.csv`). F1, precision and recall are for the churn class.
+
+**Takeaway:** Logistic Regression catches about 79% of customers who churn, with the best ROC AUC (0.85). The cross-validated scores match the test scores closely, so the result is stable. For a retention campaign, high recall matters more than accuracy: missing a churner costs more than contacting a customer who would have stayed.
 
 | ROC curves | Confusion matrices |
 |---|---|
 | ![ROC curves](figures/grafik_7_roc_curves.png) | ![Confusion matrices](figures/grafik_6_confusion_matrices.png) |
+
+### Fixing a data leak
+
+The first version applied SMOTE to the whole dataset before splitting, so synthetic copies of test customers leaked into training. That version reported 86% accuracy and 0.94 ROC AUC. After splitting first and resampling only the training data, the honest numbers above are lower but are what the model would do on new customers.
 
 ## Pipeline
 
 | Step | Script | What it does |
 |---|---|---|
 | 1 | `src/1_veri_yukleme_EDA_1.py` | Loads the dataset, fixes missing values, explores distributions and correlations, saves `data/churn_temiz.csv` |
-| 2 | `src/2_feature_engineering_smote.py` | Adds 4 engineered features (average monthly spend, total services, contract loyalty score, senior-and-alone flag), encodes categoricals, scales, and rebalances the classes with SMOTE |
-| 3 | `src/3_model_egitimi.py` | Trains and compares Logistic Regression, Decision Tree, Random Forest, KNN and XGBoost; saves metrics and plots |
+| 2 | `src/2_feature_engineering_smote.py` | Adds 4 engineered features (average monthly spend, total services, contract loyalty score, senior-and-alone flag) and encodes categoricals |
+| 3 | `src/3_model_egitimi.py` | Stratified train/test split, then for each of Logistic Regression, Decision Tree, Random Forest, KNN and XGBoost: a pipeline of median imputer → scaler → SMOTE → model, 5-fold CV on the training set, and evaluation on the test set; saves metrics and plots |
 
 ## Run it
 
@@ -39,7 +47,8 @@ python 2_feature_engineering_smote.py
 python 3_model_egitimi.py
 ```
 
-## Limitations and next steps
+## Next steps
 
-- SMOTE is applied to the whole dataset before the train/test split, so synthetic samples can leak into the test set and the scores above are likely optimistic. The next version applies SMOTE only inside the training folds (an `imblearn` pipeline with cross-validation) and reports results on untouched test data.
+- Tune the decision threshold and hyperparameters (the trees overfit at default settings).
 - Add SHAP values to explain individual predictions.
+- Note: the PDF report in `report/` was written for the first version and shows the older, leaked scores.

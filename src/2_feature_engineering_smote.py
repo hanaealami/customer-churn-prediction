@@ -1,14 +1,15 @@
 # ============================================================
 # PROJE: Müşteri Kayıp (Churn) Tahmini
-# ADIM 2: Feature Engineering & SMOTE
+# ADIM 2: Feature Engineering & Encoding
+# Not: Ölçekleme, eksik değer doldurma ve SMOTE burada DEĞİL, adım 3'te
+# train/test ayrımından SONRA ve sadece eğitim verisine uygulanır (veri sızıntısını önlemek için).
 # ============================================================
 
 import pandas as pd
 import numpy as np
 import matplotlib.pyplot as plt
 import seaborn as sns
-from sklearn.preprocessing import LabelEncoder, StandardScaler
-from imblearn.over_sampling import SMOTE
+from sklearn.preprocessing import LabelEncoder
 import warnings
 warnings.filterwarnings('ignore')
 
@@ -86,72 +87,21 @@ print()
 X = df.drop(columns=['Churn'])
 y = df['Churn']
 
-# Kalan NaN değerleri temizle
-X = X.fillna(X.median())
-print(f"✅ Kalan NaN değerleri temizlendi. Toplam NaN: {X.isnull().sum().sum()}")
+# Sonsuz değerleri NaN yap; NaN'ler adım 3'te sadece eğitim verisinden öğrenilen medyanla doldurulur
+X = X.replace([np.inf, -np.inf], np.nan)
+print(f"Eksik değer sayısı (adım 3'te doldurulacak): {X.isnull().sum().sum()}")
 print()
 
 print(f"X (özellikler) boyutu : {X.shape}")
 print(f"y (hedef) boyutu      : {y.shape}")
+print(f"Churn=0: {sum(y==0)}, Churn=1: {sum(y==1)}  (dengesiz veri, SMOTE adım 3'te)")
 print()
 
 # ============================================================
-# 5. SCALING (Ölçeklendirme)
+# 5. HAZIR VERİYİ KAYDET (ölçeklenmemiş, SMOTE uygulanmamış)
 # ============================================================
-print("=" * 50)
-print("SCALING")
-print("=" * 50)
-
-scaler = StandardScaler()
-X_scaled = scaler.fit_transform(X)
-X_scaled = pd.DataFrame(X_scaled, columns=X.columns)
-
-# Scaling sonrası kalan NaN/Inf değerleri temizle
-X_scaled = X_scaled.fillna(0)
-X_scaled = X_scaled.replace([np.inf, -np.inf], 0)
-
-print("✅ StandardScaler uygulandı.")
-print(f"   Kalan NaN sayısı: {X_scaled.isnull().sum().sum()}")
-print()
-
-# ============================================================
-# 6. SMOTE (Dengesiz Veriyi Dengele)
-# ============================================================
-print("=" * 50)
-print("SMOTE")
-print("=" * 50)
-
-print(f"SMOTE öncesi - Churn=0: {sum(y==0)}, Churn=1: {sum(y==1)}")
-
-smote = SMOTE(random_state=42)
-X_resampled, y_resampled = smote.fit_resample(X_scaled, y)
-
-print(f"SMOTE sonrası - Churn=0: {sum(y_resampled==0)}, Churn=1: {sum(y_resampled==1)}")
-print("✅ Veri dengelendi!")
-print()
-
-# SMOTE sonrası dağılım grafiği
-fig, axes = plt.subplots(1, 2, figsize=(10, 4))
-axes[0].bar(['No (0)', 'Yes (1)'], [sum(y==0), sum(y==1)], color=['steelblue', 'salmon'], edgecolor='black')
-axes[0].set_title('SMOTE Öncesi')
-axes[0].set_ylabel('Müşteri Sayısı')
-
-axes[1].bar(['No (0)', 'Yes (1)'], [sum(y_resampled==0), sum(y_resampled==1)], color=['steelblue', 'salmon'], edgecolor='black')
-axes[1].set_title('SMOTE Sonrası')
-axes[1].set_ylabel('Müşteri Sayısı')
-
-plt.suptitle('SMOTE: Veri Dengeleme', fontsize=14)
-plt.tight_layout()
-plt.savefig('grafik_5_smote.png', dpi=150)
-plt.show()
-print("→ grafik_5_smote.png kaydedildi.")
-print()
-
-# ============================================================
-# 7. HAZIR VERİYİ KAYDET
-# ============================================================
-X_resampled.to_csv('X_hazir.csv', index=False)
-y_resampled.to_csv('y_hazir.csv', index=False)
+X.to_csv('X_hazir.csv', index=False)
+y.to_csv('y_hazir.csv', index=False)
 
 print("=" * 50)
 print("✅ X_hazir.csv ve y_hazir.csv kaydedildi.")
