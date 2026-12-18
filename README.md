@@ -26,7 +26,7 @@ All values in % (`model_results.csv`). F1, precision and recall are for the chur
 
 ### Fixing a data leak
 
-The first version applied SMOTE to the whole dataset before splitting, so synthetic copies of test customers leaked into training. That version reported 86% accuracy and 0.94 ROC AUC. After splitting first and resampling only the training data, the honest numbers above are lower but are what the model would do on new customers.
+The first version applied SMOTE to the whole dataset before splitting, so synthetic samples ended up in both the training and the test set and the test no longer looked like real customers. That version reported 86% accuracy and 0.94 ROC AUC. After splitting first and resampling only the training data, the honest numbers above are lower but are what the model would do on new customers.
 
 ## Pipeline
 
